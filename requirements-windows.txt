@@ -1,0 +1,2 @@
+pymupdf==1.26.7
+huggingface_hub==2.4.0

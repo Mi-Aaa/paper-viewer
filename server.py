@@ -4,6 +4,8 @@ import json
 import os
 import re
 import shutil
+import sys
+import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from http import HTTPStatus
@@ -56,12 +58,22 @@ def load_model():
 def generate_translation(source):
     if not re.search(r"[A-Za-z]{2}", source):
         return source
-    model, tokenizer = load_model()
-    from mlx_lm import stream_generate
     terms = dict.fromkeys(GLOSSARY_PATTERN.findall(source))
     acronyms = dict.fromkeys(re.findall(r"\b[A-Z][A-Z0-9]{1,11}\b", source))
     glossary = [{"source": term, "target": GLOSSARY[term.lower()]} for term in terms]
     glossary.extend({"source": acronym, "target": acronym} for acronym in acronyms)
+    if sys.platform == "win32":
+        from windows_runtime import translate as translate_windows
+        response = translate_windows(source, glossary)
+    else:
+        response = generate_mlx_translation(source, glossary)
+    return re.split(r"<\|plamo:(?:tag|bos)\|>", response, maxsplit=1)[0].strip()
+
+
+def generate_mlx_translation(source, glossary):
+    from mlx_lm import stream_generate
+
+    model, tokenizer = load_model()
     prompt = tokenizer.apply_chat_template(
         [{"role": "user", "content": source}],
         source_lang="en", target_lang="ja", form="plain", glossary=glossary,
@@ -72,10 +84,7 @@ def generate_translation(source):
     for piece in stream_generate(model, tokenizer, prompt=prompt, max_tokens=1024):
         response += piece.text
         finish_reason = piece.finish_reason
-    if finish_reason == "length":
-        return ""
-    response = re.split(r"<\|plamo:(?:tag|bos)\|>", response, maxsplit=1)[0].strip()
-    return response
+    return "" if finish_reason == "length" else response
 
 
 def translate(source):
@@ -196,12 +205,12 @@ def resolve_boundary(tail, head, cache_path):
 
 
 def read_json(path):
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def write_json(path, content):
     temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(content, ensure_ascii=False))
+    temp.write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8")
     temp.replace(path)
 
 
@@ -640,4 +649,14 @@ if __name__ == "__main__":
         elif state["status"] == "complete" and not (path.parent / "reader.json").is_file():
             JOBS.submit(rebuild_reader, path.parent)
     print(ORIGIN, flush=True)
-    server.serve_forever()
+    if "--open-browser" in sys.argv:
+        webbrowser.open(ORIGIN)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        if sys.platform == "win32":
+            from windows_runtime import stop
+            stop()

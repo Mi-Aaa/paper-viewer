@@ -20,6 +20,9 @@ def data_dir():
         return Path(override).expanduser().resolve()
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "PaperViewer"
+    if sys.platform == "win32":
+        local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return local / "PaperViewer"
     base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
     return base / "paper-viewer"
 
@@ -32,7 +35,7 @@ MODEL_DIR = DATA_DIR / "models" / MODEL_NAME
 def model_ready(path):
     index = path / "model.safetensors.index.json"
     try:
-        shards = set(json.loads(index.read_text())["weight_map"].values())
+        shards = set(json.loads(index.read_text(encoding="utf-8"))["weight_map"].values())
         return (bool(shards)
                 and all((path / name).is_file() for name in shards)
                 and all((path / name).is_file() for name in ("config.json", "tokenizer_config.json", "tokenizer.jsonl")))
@@ -65,12 +68,12 @@ def prepare_library(library=LIBRARY, legacy=None):
                 continue
             target = staging / paper.name
             shutil.copytree(paper, target, ignore=shutil.ignore_patterns("*.tmp", ".DS_Store"))
-            state = json.loads(state_path.read_text())
+            state = json.loads(state_path.read_text(encoding="utf-8"))
             if "addedAt" not in state:
                 original = paper / "original.pdf"
                 stat = (original if original.is_file() else state_path).stat()
                 state["addedAt"] = getattr(stat, "st_birthtime", stat.st_mtime) * 1000
-                (target / "state.json").write_text(json.dumps(state, ensure_ascii=False))
+                (target / "state.json").write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
         staging.rename(library)
 
 

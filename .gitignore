@@ -17,3 +17,5 @@ __pycache__/
 /PLaMo3_対訳確認.jpg
 /動作確認.md
 /使い方.txt
+
+*.gguf
