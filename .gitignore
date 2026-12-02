@@ -1,0 +1,19 @@
+.venv/
+.models/
+.papers/
+__pycache__/
+.DS_Store
+.env
+.env.*
+*.pdf
+*.safetensors
+*.tmp
+
+# Local copies of the original offline sample and verification artifacts.
+/assets/
+/reader-data.js
+/alignment-data.js
+/*動作確認.jpg
+/PLaMo3_対訳確認.jpg
+/動作確認.md
+/使い方.txt

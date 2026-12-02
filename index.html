@@ -1,0 +1,540 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ReplaceMe — 原文・日本語 対訳ビューア</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #24372e;
+  --paper: #fbfaf6;
+  --line: #d6d8cf;
+  --accent: #38664d;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+  background: #e9eae4;
+  color: var(--ink);
+  font: 13px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+a { color: inherit; }
+button, select, summary {
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  cursor: pointer;
+}
+button:hover, summary:hover { background: #e0e9df; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 8px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  z-index: 4;
+}
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.tools input[type=number] {
+  width: 4.5ch;
+  text-align: center;
+  padding: 3px 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  appearance: textfield;
+}
+.tools input::-webkit-inner-spin-button { appearance: none; }
+#zoom { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+#sync { margin: 0; accent-color: var(--accent); }
+#pdf-menu { position: relative; }
+.downloads {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  gap: 8px;
+  min-width: max-content;
+  padding: 8px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+#reader-notice { margin: 0; color: #715a25; font-size: 11px; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.readers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1;
+  min-height: 0;
+}
+.readers.shared-scroll {
+  grid-template-rows: max-content;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+}
+.shared-scroll .pane {
+  overflow: auto hidden;
+  overscroll-behavior: contain auto;
+  scrollbar-width: none;
+}
+#horizontal-scroll {
+  flex: 0 0 14px;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+#horizontal-scroll > div { height: 1px; }
+.pane {
+  position: relative;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 5px 6px 24px;
+}
+.pane:first-child { border-right: 1px solid #bfc6bb; }
+.page {
+  position: relative;
+  width: var(--page-width);
+  margin: 0 auto 18px;
+  background: white;
+  box-shadow: 0 2px 9px #23382413;
+  isolation: isolate;
+}
+.page img { width: 100%; height: 100%; display: block; user-select: none; pointer-events: none; }
+.pdf-surface { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+.pdf-surface canvas { display: block; width: 100%; height: 100%; }
+.text-layer, .highlights { position: absolute; inset: 0; }
+.text-layer { overflow: hidden; line-height: 1; user-select: text; cursor: text; }
+.text-layer span {
+  position: absolute;
+  display: block;
+  white-space: pre;
+  transform-origin: 0 0;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  font: 1em/1 "Times New Roman", "Hiragino Mincho ProN", serif;
+}
+.text-layer span::selection { background: #e7bf5388; color: transparent; -webkit-text-fill-color: transparent; }
+.highlights { pointer-events: none; z-index: 3; }
+.highlight {
+  position: absolute;
+  background: #eabf3840;
+  outline: 1px solid #b58b2480;
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+}
+.highlight.origin { background: #90b7a426; outline-color: #527c6170; }
+.highlight.word { background: #edbe3e55; outline-color: #a77b14; }
+.highlight.sentence { background: #eac45238; }
+.page-tag {
+  position: absolute;
+  bottom: -14px;
+  left: 0;
+  color: #596958;
+  font: 10px Georgia, serif;
+  user-select: none;
+}
+</style></head><body>
+<header class="tools" aria-label="対訳ビューアの操作">
+  <a id="library-link" href="library.html" aria-label="ライブラリに戻る">ライブラリ</a>
+  <div class="tool-group" role="group" aria-label="ページ移動">
+    <button id="prev" aria-label="前のページ">←</button>
+    <input id="page-number" aria-label="ページ番号" type="number" min="1" max="31" value="1">
+    <span>/ <span id="page-count">31</span></span>
+    <button id="next" aria-label="次のページ">→</button>
+  </div>
+  <div class="tool-group" role="group" aria-label="拡大・縮小">
+    <button id="smaller" aria-label="縮小">−</button>
+    <output id="zoom">100%</output>
+    <button id="larger" aria-label="拡大">＋</button>
+  </div>
+  <label class="tool-group"><input id="sync" type="checkbox" checked>縦横同期</label>
+  <div class="tool-group">
+    <label for="unit">対応</label>
+    <select id="unit" aria-label="対応単位">
+      <option value="sentence">文</option>
+      <option value="word">単語</option>
+      <option value="paragraph">段落</option>
+    </select>
+    <button id="clear" aria-label="ハイライトを解除">解除</button>
+  </div>
+  <details id="pdf-menu" hidden>
+    <summary>PDFをダウンロード</summary>
+    <div class="downloads">
+      <a id="en-download" download>原本PDF</a>
+      <a id="ja-download" download>日本語版PDF</a>
+    </div>
+  </details>
+  <p id="reader-notice" role="status" hidden></p>
+  <span id="status" class="visually-hidden" role="status"></span>
+</header>
+<main class="readers shared-scroll" aria-label="原文と日本語訳の対訳">
+  <section id="en" class="pane" aria-label="原文PDF" tabindex="0"></section>
+  <section id="ja" class="pane" aria-label="日本語訳PDF" tabindex="0"></section>
+</main>
+<div id="horizontal-scroll" tabindex="0" role="region" aria-label="原文と日本語訳の横スクロール" hidden><div></div></div>
+<script>
+'use strict';
+(async function initReader(){
+const paperId=new URLSearchParams(location.search).get('paper');
+const uploaded=/^[a-f0-9]{64}$/.test(paperId||'');
+const base=uploaded?`/api/papers/${paperId}`:'';
+let data,alignment,pdfs,pdfViewer;
+const notice=document.getElementById('reader-notice');
+const libraryLink=document.getElementById('library-link');
+if(uploaded){
+ libraryLink.href='library.html#'+paperId;
+ try{
+  const readerData=Promise.all(['state.json','reader.json'].map(async file=>{
+   const response=await fetch(base+'/'+file);
+   if(!response.ok)throw new Error('論文の閲覧データを準備しています。');
+   return response.json();
+  }));
+  const pdfModule=import('./pdf-pages.mjs');
+  const documentPair=pdfModule.then(module=>module.openPaperPdfs(base));
+  let paper,reader;
+  [pdfViewer,pdfs,[paper,reader]]=await Promise.all([pdfModule,documentPair,readerData]);
+  if(pdfs.en.numPages!==reader.data.pages.length||pdfs.ja.numPages!==reader.data.pages.length){
+   throw new Error('PDFと対訳データのページ数が一致しません。');
+  }
+  data=reader.data;alignment=reader.alignment;
+  const title=paper.name.replace(/\.pdf$/i,'');
+  document.title=title+' — 原文・日本語 対訳ビューア';
+  const original=document.getElementById('en-download');
+  original.href=base+'/original.pdf';
+  original.download=paper.name;
+  const japanese=document.getElementById('ja-download');
+  japanese.href=base+'/japanese.pdf';
+  japanese.download=title+'_日本語版.pdf';
+  document.getElementById('pdf-menu').hidden=false;
+ }catch(error){
+  console.error('PDF reader initialization failed',error);
+  notice.hidden=false;notice.textContent='対訳ビューアを開けませんでした。ページを再読み込みしてください。';
+  document.querySelector('.readers').hidden=true;
+  for(const control of document.querySelectorAll('button,input,select'))control.disabled=true;
+  return;
+ }
+}else{
+ await Promise.all(['reader-data.js','alignment-data.js'].map(src=>new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src=src;
+  script.onload=resolve;
+  script.onerror=reject;
+  document.head.append(script);
+ })));
+ data=window.READER_DATA;
+ alignment=window.READER_ALIGNMENT;
+}
+const panes={en:document.getElementById('en'),ja:document.getElementById('ja')};
+const shared=document.querySelector('.readers');
+const sync=document.getElementById('sync');
+const horizontalBar=document.getElementById('horizontal-scroll');
+let synced=sync.checked,lastSide='en';
+shared.classList.toggle('shared-scroll',synced);
+const verticalViewport=side=>synced?shared:panes[side];
+const status=document.getElementById('status'),pageInput=document.getElementById('page-number');
+let zoom=1,currentPage=1,resizeFrame=0;
+pageInput.max=data.pages.length;
+document.getElementById('page-count').textContent=data.pages.length;
+function showPageNotice(){
+ if(!uploaded)return;
+ const page=data.pages[currentPage-1];
+ notice.hidden=!page.skipped;
+ notice.replaceChildren();
+ if(!page.hasText&&page.skipped){notice.textContent='文字を抽出できないため原文を表示';return}
+ if(page.skipped)notice.textContent=`${page.skipped} 箇所は原文表示`;
+}
+showPageNotice();
+const pageNodes={en:[],ja:[]},textNodes={en:[],ja:[]},regionPages=new Map();
+for(const r of data.regions){if(!regionPages.has(r.page))regionPages.set(r.page,[]);regionPages.get(r.page).push(r)}
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+function pageSurface(side,number){
+ const label=`${side==='en'?'原文':'日本語訳'} ${number}ページ`;
+ if(uploaded){
+  const surface=document.createElement('div');
+  surface.className='pdf-surface';
+  surface.setAttribute('role','img');
+  surface.setAttribute('aria-label',label);
+  return surface;
+ }
+ const img=document.createElement('img');
+ img.src=`assets/${side}-${String(number).padStart(2,'0')}.webp`;
+ img.alt=label;
+ img.loading=number<=2?'eager':'lazy';
+ img.draggable=false;
+ return img;
+}
+let pageWidth;
+function layoutText(side,index){
+ const layer=textNodes[side][index];
+ if(!layer.childElementCount||layer._width===pageWidth)return;
+ const ratio=pageWidth/data.pages[index].width;
+ for(const span of layer.children){
+  const line=span._line,[x0,y0,x1,y1]=line.box,fs=line.size*ratio;
+  span.style.fontSize=fs+'px';
+  ctx.font=`${fs}px "Times New Roman","Hiragino Mincho ProN",serif`;
+  const measured=ctx.measureText(line.text).width||1;
+  const vertical=Math.abs(line.dir[1])>.5;
+  span.style.left=x0*ratio+'px';
+  span.style.top=(vertical?y1:y0)*ratio+'px';
+  span.style.transform=vertical?`rotate(-90deg) scaleX(${(y1-y0)*ratio/measured})`:`scaleX(${(x1-x0)*ratio/measured})`;
+ }
+ layer._width=pageWidth;
+}
+function prepareText(side,index){
+ const layer=textNodes[side][index];
+ if(!layer._populated){
+  for(const line of data.pages[index][side]){
+   const span=document.createElement('span');
+   span.textContent=line.text;span._line=line;
+   layer.append(span);
+  }
+  layer._populated=true;
+ }
+ layoutText(side,index);
+}
+function createPages(side){
+ const fragment=document.createDocumentFragment();
+ for(let i=0;i<data.pages.length;i++){
+  const p=data.pages[i],el=document.createElement('div');
+  el.className='page';el.dataset.page=i+1;el.dataset.side=side;
+  el.style.aspectRatio=`${p.width}/${p.height}`;
+  el.append(pageSurface(side,i+1));
+  const layer=document.createElement('div');
+  layer.className='text-layer';layer.dataset.page=i+1;layer.dataset.side=side;
+  el.append(layer);
+  const highlights=document.createElement('div');
+  highlights.className='highlights';el.append(highlights);
+  const tag=document.createElement('div');
+  tag.className='page-tag';tag.textContent=String(i+1).padStart(2,'0');el.append(tag);
+  fragment.append(el);pageNodes[side].push(el);textNodes[side].push(layer);
+ }
+ panes[side].append(fragment);
+}
+createPages('en');createPages('ja');
+function layout(){
+ pageWidth=Math.max(120,Math.min(...Object.values(panes).map(pane=>{
+  const style=getComputedStyle(pane);
+  return pane.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+ })))*zoom;
+ for(const side of ['en','ja']){
+  panes[side].style.setProperty('--page-width',pageWidth+'px');
+  for(let i=0;i<data.pages.length;i++){
+   if(uploaded)layoutText(side,i);
+   else prepareText(side,i);
+  }
+ }
+ document.getElementById('zoom').textContent=Math.round(zoom*100)+'%';
+ if(window.readerLastMatch)requestAnimationFrame(matchSelection);
+}
+layout();
+if(uploaded)for(const side of ['en','ja']){
+ pdfViewer.observePdfPages(pdfs[side],pageNodes[side],()=>verticalViewport(side),data.pages,index=>prepareText(side,index));
+}
+window.addEventListener('resize',()=>{
+ cancelAnimationFrame(resizeFrame);
+ resizeFrame=requestAnimationFrame(()=>{layout();updateHorizontalBar()});
+});
+const appliedHorizontal=new WeakMap();
+
+function pageIndexAt(side,top){
+ const pages=pageNodes[side];
+ let low=0,high=pages.length-1;
+ while(low<high){
+  const middle=Math.floor((low+high)/2);
+  const page=pages[middle];
+  if(page.offsetTop+page.offsetHeight<=top)low=middle+1;
+  else high=middle;
+ }
+ return low;
+}
+
+function horizontalRange(viewport){
+ return Math.max(0,viewport.scrollWidth-viewport.clientWidth);
+}
+
+function horizontalFraction(viewport){
+ const range=horizontalRange(viewport);
+ return range?viewport.scrollLeft/range:0;
+}
+
+function panTo(viewport,fraction){
+ const left=fraction*horizontalRange(viewport);
+ if(Math.abs(viewport.scrollLeft-left)<.5)return;
+ viewport.scrollLeft=left;
+ appliedHorizontal.set(viewport,viewport.scrollLeft);
+}
+
+function updateHorizontalBar(){
+ const overflow=Math.max(...Object.values(panes).map(horizontalRange));
+ horizontalBar.hidden=!synced||overflow<=1;
+ if(!horizontalBar.hidden){
+  horizontalBar.firstElementChild.style.width=`${horizontalBar.clientWidth+overflow}px`;
+  panTo(horizontalBar,horizontalFraction(panes[lastSide]));
+ }
+}
+
+function locationOf(side){
+ const top=verticalViewport(side).scrollTop;
+ const index=pageIndexAt(side,top),page=pageNodes[side][index];
+ return {index,fraction:(top-page.offsetTop)/page.offsetHeight,horizontal:horizontalFraction(panes[side])};
+}
+
+function setLocation(side,loc){
+ const page=pageNodes[side][loc.index];
+ verticalViewport(side).scrollTop=page.offsetTop+loc.fraction*page.offsetHeight;
+ if(loc.horizontal!==undefined)panTo(panes[side],loc.horizontal);
+}
+
+function readPage(side,top){
+ const page=pageIndexAt(side,top)+1;
+ if(currentPage===page)return;
+ currentPage=page;
+ pageInput.value=page;
+ showPageNotice();
+}
+
+shared.addEventListener('scroll',()=>{
+ if(synced)readPage('en',shared.scrollTop);
+},{passive:true});
+
+for(const side of ['en','ja']){
+ const pane=panes[side],other=panes[side==='en'?'ja':'en'];
+ pane.addEventListener('scroll',()=>{
+  const applied=appliedHorizontal.get(pane);
+  appliedHorizontal.delete(pane);
+  if(!synced){
+   lastSide=side;
+   readPage(side,pane.scrollTop);
+  }else if(applied!==pane.scrollLeft){
+   lastSide=side;
+   const fraction=horizontalFraction(pane);
+   panTo(other,fraction);
+   panTo(horizontalBar,fraction);
+  }
+ },{passive:true});
+}
+
+horizontalBar.addEventListener('scroll',()=>{
+ const applied=appliedHorizontal.get(horizontalBar);
+ appliedHorizontal.delete(horizontalBar);
+ if(!synced||applied===horizontalBar.scrollLeft)return;
+ const fraction=horizontalFraction(horizontalBar);
+ for(const pane of Object.values(panes))panTo(pane,fraction);
+},{passive:true});
+
+function go(page){
+ page=Math.max(1,Math.min(data.pages.length,Math.round(Number(page)||1)));
+ currentPage=page;
+ pageInput.value=page;
+ showPageNotice();
+ const loc={index:page-1,fraction:0};
+ setLocation('en',loc);
+ if(!synced)setLocation('ja',loc);
+}
+pageInput.addEventListener('change',()=>go(pageInput.value));pageInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();go(pageInput.value)}});document.getElementById('prev').onclick=()=>go(currentPage-1);document.getElementById('next').onclick=()=>go(currentPage+1);
+
+function restoreLayout(en,ja){
+ layout();
+ setLocation('en',en);
+ setLocation('ja',ja);
+ updateHorizontalBar();
+}
+
+function changeZoom(delta){
+ const en=locationOf(synced?lastSide:'en'),ja=synced?en:locationOf('ja');
+ zoom=Math.max(.75,Math.min(2,Math.round((zoom+delta)*100)/100));
+ restoreLayout(en,ja);
+}
+document.getElementById('smaller').onclick=()=>changeZoom(-.25);document.getElementById('larger').onclick=()=>changeZoom(.25);
+sync.onchange=()=>{
+ const loc=locationOf(lastSide);
+ synced=sync.checked;
+ shared.classList.toggle('shared-scroll',synced);
+ restoreLayout(loc,loc);
+};
+updateHorizontalBar();
+function clearHighlights(){
+ document.querySelectorAll('.highlights').forEach(layer=>layer.replaceChildren());
+ window.readerLastMatch=null;
+}
+function resetMatch(){
+ clearHighlights();
+ status.textContent='左右どちらからでも選択できます';
+}
+document.getElementById('clear').onclick=()=>{
+ resetMatch();
+ window.getSelection()?.removeAllRanges();
+};
+document.addEventListener('selectionchange',()=>{
+ if(window.readerLastMatch&&window.getSelection()?.isCollapsed)resetMatch();
+});
+function areaOverlap(a,b){return Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]))}
+function paint(region,side,origin){const page=pageNodes[side][region.page-1],p=data.pages[region.page-1],b=region[side],h=document.createElement('div');h.className='highlight'+(origin?' origin':'');h.dataset.region=region.id;h.style.left=b[0]/p.width*100+'%';h.style.top=b[1]/p.height*100+'%';h.style.width=(b[2]-b[0])/p.width*100+'%';h.style.height=(b[3]-b[1])/p.height*100+'%';page.querySelector('.highlights').append(h)}
+const finePages=new Map();
+for(const r of alignment||[]){if(!finePages.has(r.page))finePages.set(r.page,[]);finePages.get(r.page).push(r)}
+function fineBoxes(record,side){prepareText(side,record.page-1);const p=data.pages[record.page-1],page=pageNodes[side][record.page-1],pr=page.getBoundingClientRect(),scale=p.width/pr.width;return record[side].map(b=>{if(b.length<7)return b;const span=textNodes[side][record.page-1].children[b[4]],node=span?.firstChild;if(!node)return b.slice(0,4);const range=document.createRange();range.setStart(node,Math.min(node.length,b[5]));range.setEnd(node,Math.min(node.length,b[6]));const br=range.getBoundingClientRect();return [(br.left-pr.left)*scale,(br.top-pr.top)*scale,(br.right-pr.left)*scale,(br.bottom-pr.top)*scale]})}
+function paintFine(record,side,origin,type){for(const box of fineBoxes(record,side)){paint({id:record.id,page:record.page,[side]:box},side,origin);pageNodes[side][record.page-1].querySelector('.highlights').lastChild.classList.add(type)}}
+function matchSelection(){
+ const selection=window.getSelection();if(!selection||selection.isCollapsed||!selection.rangeCount)return;
+ const anchor=selection.anchorNode?.parentElement?.closest('.text-layer'),focus=selection.focusNode?.parentElement?.closest('.text-layer');if(!anchor||!focus||anchor.dataset.side!==focus.dataset.side)return;
+ const side=anchor.dataset.side,other=side==='en'?'ja':'en',range=selection.getRangeAt(0),rects=Array.from(range.getClientRects()).filter(r=>r.width>.1&&r.height>.1),matches=new Map(),unit=document.getElementById('unit').value;let fallback=false;
+ for(let i=Math.min(+anchor.dataset.page,+focus.dataset.page)-1;i<Math.max(+anchor.dataset.page,+focus.dataset.page);i++){
+  const pr=pageNodes[side][i].getBoundingClientRect(),scale=data.pages[i].width/pr.width;
+  const selected=rects.filter(r=>r.bottom>pr.top&&r.top<pr.bottom&&r.right>pr.left&&r.left<pr.right).map(r=>[(r.left-pr.left)*scale,(r.top-pr.top)*scale,(r.right-pr.left)*scale,(r.bottom-pr.top)*scale]);
+  const hit=boxes=>boxes.some(b=>selected.some(a=>Math.min(a[3],b[3])-Math.max(a[1],b[1])>Math.min(a[3]-a[1],b[3]-b[1])*.5&&areaOverlap(a,b)>Math.min(.5,(a[2]-a[0])*(a[3]-a[1])*.15)));
+  if(unit==='paragraph'){for(const r of regionPages.get(i+1)||[])if(hit([r[side]]))matches.set(r.id,{r,type:'paragraph'});continue}
+  for(const sentence of finePages.get(i+1)||[]){
+   if(!hit(fineBoxes(sentence,side)))continue;
+   if(unit==='sentence'){matches.set(sentence.id,{r:sentence,type:'sentence'});continue}
+   const words=sentence.words.filter(w=>hit(fineBoxes(w,side)));
+   if(words.length){for(const w of words)matches.set(w.id,{r:w,type:'word'})}
+   else{matches.set(sentence.id,{r:sentence,type:'sentence'});fallback=true}
+  }
+ }
+ if(!matches.size){status.textContent='対応範囲を特定できませんでした。文字のある箇所を選択してください。';return}
+ clearHighlights();const matched=Array.from(matches.values());for(const {r,type} of matched){if(type==='paragraph'){paint(r,side,true);paint(r,other,false)}else{paintFine(r,side,true,type);paintFine(r,other,false,type)}}
+ const bounds=({r,type})=>type==='paragraph'?[r[other]]:fineBoxes(r,other);
+ matched.sort((a,b)=>a.r.page-b.r.page||Math.min(...bounds(a).map(b=>b[1]))-Math.min(...bounds(b).map(b=>b[1])));
+ const first=matched[0],r=first.r,bs=bounds(first),target=pageNodes[other][r.page-1],p=data.pages[r.page-1],pane=verticalViewport(other),targetTop=target.offsetTop+Math.min(...bs.map(b=>b[1]))/p.height*target.offsetHeight,targetBottom=target.offsetTop+Math.max(...bs.map(b=>b[3]))/p.height*target.offsetHeight;
+ if(targetTop<pane.scrollTop+20||targetBottom>pane.scrollTop+pane.clientHeight-20)pane.scrollTop=Math.max(0,targetTop-pane.clientHeight*.28);
+ const label={sentence:'文',word:'単語',paragraph:'段落'}[unit];status.textContent=`${r.page}ページ · ${label}の対応 ${matched.length}件${fallback?'（訳語を特定できない箇所は文を表示）':''}`;
+ window.readerLastMatch={side,unit,fallback,regions:matched.map(x=>x.r.id),page:r.page};
+}
+document.getElementById('unit').onchange=()=>{if(window.getSelection()?.isCollapsed){clearHighlights();status.textContent='対応単位を変更しました。文・単語を選択してください。'}else matchSelection()};
+for(const pane of Object.values(panes))pane.addEventListener('pointerup',()=>setTimeout(matchSelection,0));document.addEventListener('keyup',e=>{if(e.key==='Shift')matchSelection();if(e.key==='Escape')document.getElementById('clear').click()});
+window.reader={go,matchSelection,changeZoom};
+if(uploaded){
+ const rememberView=()=>{
+  try{
+   localStorage.setItem('paper-viewed:'+paperId,String(Date.now()));
+  }catch{}
+ };
+ rememberView();
+ window.addEventListener('pageshow',event=>{if(event.persisted)rememberView()});
+}
+})();
+</script></body></html>

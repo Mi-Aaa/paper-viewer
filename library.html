@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>論文精読｜ローカル対訳</title>
+  <link rel="stylesheet" href="/library.css">
+  <script src="/library.js" defer></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">論文精読</p><h1>ローカル対訳ライブラリ</h1></div>
+  </header>
+  <main>
+    <section aria-labelledby="add-title">
+      <h2 id="add-title">論文を追加</h2>
+      <form id="upload">
+        <label for="pdf">英語論文のPDF</label>
+        <div class="upload-controls">
+          <input type="file" id="pdf" accept="application/pdf,.pdf" required>
+          <button>追加して翻訳</button>
+        </div>
+        <p>PDFを選ぶか、ここにドロップしてください。</p>
+      </form>
+      <p id="upload-status" role="status"></p>
+    </section>
+    <section aria-labelledby="library-title">
+      <h2 id="library-title">マイライブラリ</h2>
+      <div class="library-controls">
+        <label for="paper-search">キーワードで検索
+          <input type="search" id="paper-search" placeholder="論文名・本文（英語／日本語）">
+        </label>
+        <label for="paper-sort">並べ替え項目
+          <select id="paper-sort">
+            <option value="added">追加日時</option>
+            <option value="viewed">最終閲覧日時</option>
+            <option value="name">名前</option>
+          </select>
+        </label>
+        <label for="paper-order">順序
+          <select id="paper-order">
+            <option value="asc">昇順</option>
+            <option value="desc" selected>降順</option>
+          </select>
+        </label>
+      </div>
+      <p id="library-status" role="status">保存した論文を読み込んでいます…</p>
+      <p id="delete-status" role="status"></p>
+      <ul id="papers" aria-label="保存した論文" hidden></ul>
+    </section>
+  </main>
+</body>
+</html>
